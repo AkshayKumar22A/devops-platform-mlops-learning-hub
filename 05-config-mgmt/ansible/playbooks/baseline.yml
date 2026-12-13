@@ -1,0 +1,24 @@
+---
+- name: Prepare the disposable Ansible learning VM
+  hosts: lab
+  become: true
+  tasks:
+    - name: Install common command-line learning tools
+      ansible.builtin.apt:
+        name:
+          - curl
+          - git
+          - htop
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Write an Ansible-managed lab configuration
+      ansible.builtin.copy:
+        dest: /etc/ansible-learning.conf
+        content: |
+          configured_by=ansible
+          lab_vm={{ inventory_hostname }}
+        owner: root
+        group: root
+        mode: "0644"

@@ -225,6 +225,12 @@ mlflow.db
 crash.log
 crash.*.log
 
+# Vagrant machine state contains local VM metadata and SSH keys
+.vagrant/
+
+# Ansible retry files
+*.retry
+
 # PyPI configuration file
 .pypirc
 

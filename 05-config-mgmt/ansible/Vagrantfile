@@ -1,0 +1,35 @@
+Vagrant.configure("2") do |config|
+  config.vm.box = "bento/ubuntu-24.04"
+  config.vm.box_version = "202510.26.0"
+  config.vm.box_architecture = "arm64"
+
+  (1..4).each do |index|
+    # Keep the existing default VM as node 1 so its Vagrant state is preserved.
+    machine_name = index == 1 ? "default" : "node#{index}"
+    host_port = 25421 + index
+
+    config.vm.define machine_name do |node|
+      node.vm.hostname = "ansible-node-#{index}"
+      node.vm.network "forwarded_port",
+        guest: 22,
+        host: host_port,
+        host_ip: "127.0.0.1",
+        id: "ssh",
+        disabled: true
+      node.ssh.host = "127.0.0.1"
+      node.ssh.port = host_port
+
+      node.vm.provider "virtualbox" do |virtualbox|
+        virtualbox.name = "ansible-learning-node-#{index}"
+        virtualbox.memory = 1024
+        virtualbox.cpus = 1
+        virtualbox.customize [
+          "modifyvm",
+          :id,
+          "--natpf1",
+          "ansible-ssh,tcp,127.0.0.1,#{host_port},,22"
+        ]
+      end
+    end
+  end
+end
