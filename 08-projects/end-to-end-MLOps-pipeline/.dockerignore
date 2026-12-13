@@ -1,0 +1,11 @@
+.git/
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+*.py[cod]
+tests/
+static/uploads/
+mlflow.db
+mlruns/
+mlartifacts/

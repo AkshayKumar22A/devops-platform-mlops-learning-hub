@@ -1,0 +1,78 @@
+name: MLOps Projects
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "08-projects/boston-house-prices-mlflow-pipeline/**"
+      - "08-projects/end-to-end-MLOps-pipeline/**"
+      - "08-projects/README.md"
+      - ".github/workflows/mlops-projects.yml"
+  pull_request:
+    paths:
+      - "08-projects/boston-house-prices-mlflow-pipeline/**"
+      - "08-projects/end-to-end-MLOps-pipeline/**"
+      - "08-projects/README.md"
+      - ".github/workflows/mlops-projects.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  boston-regression:
+    name: Boston housing regression
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 08-projects/boston-house-prices-mlflow-pipeline
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 08-projects/boston-house-prices-mlflow-pipeline/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Train both consolidated regressors
+        run: python train.py
+
+  face-classification:
+    name: Face classification, serving, and container
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: 08-projects/end-to-end-MLOps-pipeline
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: 08-projects/end-to-end-MLOps-pipeline/requirements.txt
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Train the consolidated face classifier
+        run: python train.py
+      - name: Evaluate the saved model
+        run: python test.py
+      - name: Build the inference image
+        run: docker build --tag end-to-end-mlops-pipeline:ci .
+      - name: Smoke-test the container
+        run: |
+          docker run --detach --name face-classifier-ci -p 127.0.0.1:8000:8000 end-to-end-mlops-pipeline:ci
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8000/readyz >/dev/null; then
+              break
+            fi
+            sleep 2
+          done
+          curl --fail --silent http://127.0.0.1:8000/healthz >/dev/null
+          python - <<'PY'
+          from PIL import Image
+
+          Image.new("L", (64, 64), color=128).save("/tmp/face.png")
+          PY
+          curl --fail --silent -F image=@/tmp/face.png http://127.0.0.1:8000/ \
+            | grep --quiet "Predicted Class:"
+          docker rm --force face-classifier-ci
